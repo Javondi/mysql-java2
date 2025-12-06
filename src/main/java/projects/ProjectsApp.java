@@ -8,146 +8,196 @@ import projects.service.ProjectService;
 
 public class ProjectsApp {
 
-    private ProjectService projectService = new ProjectService();
     private Scanner scanner = new Scanner(System.in);
-
+    private ProjectService projectService = new ProjectService();
     private Project currentProject;
 
     public static void main(String[] args) {
-        new ProjectsApp().processUserSelections();
+        new ProjectsApp().runApp();
     }
 
-    /** Main menu loop */
-    private void processUserSelections() {
-        boolean done = false;
+    private void runApp() {
+        boolean running = true;
 
-        while (!done) {
-            int selection = getMenuSelection();
+        while (running) {
+            printMenu();
+            int selection = readInt("Enter a selection: ");
 
             switch (selection) {
-                case 1:
-                    createProject();
-                    break;
-                case 2:
-                    listProjects();
-                    break;
-                case 3:
-                    selectProject();
-                    break;
-                case -1:
-                    done = true;
-                    System.out.println("Goodbye!");
-                    break;
-                default:
-                    System.out.println("\nInvalid selection. Try again.\n");
+                case 1 -> createProject();
+                case 2 -> listProjects();
+                case 3 -> selectProject();
+                case 4 -> updateProjectDetails();
+                case 5 -> deleteProject();
+                case 0 -> {
+                    System.out.println("Exiting...");
+                    running = false;
+                }
+                default -> System.out.println("Invalid selection.");
             }
         }
     }
 
-    /** Display menu options */
-    private int getMenuSelection() {
-        System.out.println("\n=== PROJECTS MENU ===");
-        System.out.println("1) Create a project");
+    /* ------------------------ MENU ------------------------ */
+    private void printMenu() {
+        System.out.println("\nMenu:");
+        System.out.println("1) Add a project");
         System.out.println("2) List projects");
         System.out.println("3) Select a project");
-        System.out.println("Press Enter to quit");
-        System.out.print("Enter your choice: ");
-
-        String input = scanner.nextLine();
-
-        if (input.isBlank()) {
-            return -1; // Quit
-        }
-
-        try {
-            return Integer.parseInt(input);
-        } catch (NumberFormatException e) {
-            return 0; // Invalid
-        }
+        System.out.println("4) Update project details");
+        System.out.println("5) Delete a project");
+        System.out.println("0) Exit");
     }
 
-    /** Create a new project */
+    /* ------------------------ CREATE ------------------------ */
     private void createProject() {
-        System.out.print("Enter the project name: ");
-        String name = scanner.nextLine();
-
-        BigDecimal estimatedHours = getDecimal("Estimated hours (optional): ");
-        BigDecimal actualHours = getDecimal("Actual hours (optional): ");
-        Integer difficulty = getInt("Difficulty (optional): ");
-        System.out.print("Notes (optional): ");
-        String notes = scanner.nextLine();
+        String name = readString("Enter project name: ");
+        BigDecimal estHours = readBigDecimal("Estimated hours: ");
+        BigDecimal actHours = readBigDecimal("Actual hours: ");
+        Integer diff = readInt("Difficulty (1–5): ");
+        String notes = readString("Notes: ");
 
         Project project = new Project();
         project.setProjectName(name);
-        project.setEstimatedHours(estimatedHours);
-        project.setActualHours(actualHours);
-        project.setDifficulty(difficulty);
+        project.setEstimatedHours(estHours);
+        project.setActualHours(actHours);
+        project.setDifficulty(diff);
         project.setNotes(notes);
 
         project = projectService.addProject(project);
-        System.out.println("\nProject created with ID: " + project.getProjectId());
+
+        System.out.println("Created project: " + project.getProjectId());
     }
 
-    /** List all projects */
+    /* ------------------------ LIST ------------------------ */
     private void listProjects() {
         List<Project> projects = projectService.fetchAllProjects();
 
-        System.out.println("\nProjects:");
+        System.out.println("\nPROJECTS:");
         for (Project p : projects) {
             System.out.println("  " + p.getProjectId() + ": " + p.getProjectName());
         }
     }
 
-    /** Select a project */
+    /* ------------------------ SELECT ------------------------ */
     private void selectProject() {
-        Integer projectId = getInt("Enter project ID to select: ");
+        listProjects();
 
-        if (projectId == null) {
-            System.out.println("Invalid project ID.");
+        int projectId = readInt("Enter project ID to select: ");
+
+        try {
+            currentProject = projectService.fetchProjectById(projectId);
+            System.out.println("Selected project: " + currentProject.getProjectName());
+        } catch (Exception e) {
+            System.out.println("Error: " + e.getMessage());
+            currentProject = null;
+        }
+    }
+
+    /* ------------------------ UPDATE ------------------------ */
+    private void updateProjectDetails() {
+        if (currentProject == null) {
+            System.out.println("No project selected.");
             return;
         }
 
-        currentProject = projectService.fetchProjectById(projectId);
+        System.out.println("\nUpdating: " + currentProject.getProjectName());
 
-        if (currentProject == null) {
-            System.out.println("\nProject not found.");
-        } else {
-            System.out.println("\n=== Project Details ===");
-            System.out.println(currentProject);
+        String name = readString("Enter new project name (" + currentProject.getProjectName() + "): ", true);
+        BigDecimal estHours = readBigDecimal("Estimated hours (" + currentProject.getEstimatedHours() + "): ", true);
+        BigDecimal actHours = readBigDecimal("Actual hours (" + currentProject.getActualHours() + "): ", true);
+        Integer diff = readInt("Difficulty (" + currentProject.getDifficulty() + "): ", true);
+        String notes = readString("Notes (" + currentProject.getNotes() + "): ", true);
+
+        if (!name.isEmpty()) currentProject.setProjectName(name);
+        if (estHours != null) currentProject.setEstimatedHours(estHours);
+        if (actHours != null) currentProject.setActualHours(actHours);
+        if (diff != null) currentProject.setDifficulty(diff);
+        if (!notes.isEmpty()) currentProject.setNotes(notes);
+
+        projectService.updateProject(currentProject);
+
+        System.out.println("Project updated.");
+    }
+
+    /* ------------------------ DELETE ------------------------ */
+    private void deleteProject() {
+        listProjects();
+
+        int projectId = readInt("Enter project ID to delete: ");
+
+        try {
+            projectService.deleteProject(projectId);
+            System.out.println("Project deleted.");
+        } catch (Exception e) {
+            System.out.println("Error: " + e.getMessage());
+        }
+
+        if (currentProject != null && currentProject.getProjectId().equals(projectId)) {
+            currentProject = null;
         }
     }
 
-    /** Safe decimal input helper */
-    private BigDecimal getDecimal(String prompt) {
+    /* ------------------------ INPUT HELPERS ------------------------ */
+
+    private String readString(String prompt) {
+        System.out.print(prompt);
+        return scanner.nextLine();
+    }
+
+    private String readString(String prompt, boolean allowBlank) {
+        System.out.print(prompt);
+        String input = scanner.nextLine();
+        return allowBlank ? input : (input.isEmpty() ? readString(prompt, false) : input);
+    }
+
+    private int readInt(String prompt) {
+        while (true) {
+            try {
+                System.out.print(prompt);
+                return Integer.parseInt(scanner.nextLine());
+            } catch (Exception e) {
+                System.out.println("Invalid number. Try again.");
+            }
+        }
+    }
+
+    private Integer readInt(String prompt, boolean allowBlank) {
         System.out.print(prompt);
         String input = scanner.nextLine();
 
-        if (input.isBlank()) {
-            return null;
+        if (allowBlank && input.isBlank()) return null;
+
+        try {
+            return Integer.parseInt(input);
+        } catch (Exception e) {
+            System.out.println("Invalid number.");
+            return readInt(prompt, allowBlank);
         }
+    }
+
+    private BigDecimal readBigDecimal(String prompt) {
+        while (true) {
+            try {
+                System.out.print(prompt);
+                return new BigDecimal(scanner.nextLine());
+            } catch (Exception e) {
+                System.out.println("Invalid decimal. Try again.");
+            }
+        }
+    }
+
+    private BigDecimal readBigDecimal(String prompt, boolean allowBlank) {
+        System.out.print(prompt);
+        String input = scanner.nextLine();
+
+        if (allowBlank && input.isBlank()) return null;
 
         try {
             return new BigDecimal(input);
-        } catch (NumberFormatException e) {
-            System.out.println("Invalid decimal number.");
-            return null;
-        }
-    }
-
-    /** Safe integer input helper */
-    private Integer getInt(String prompt) {
-        System.out.print(prompt);
-        String input = scanner.nextLine();
-
-        if (input.isBlank()) {
-            return null;
-        }
-
-        try {
-            return Integer.valueOf(input);
-        } catch (NumberFormatException e) {
-            System.out.println("Invalid integer.");
-            return null;
+        } catch (Exception e) {
+            System.out.println("Invalid decimal.");
+            return readBigDecimal(prompt, allowBlank);
         }
     }
 }
